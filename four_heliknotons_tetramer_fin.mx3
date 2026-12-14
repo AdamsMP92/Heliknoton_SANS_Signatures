@@ -1,0 +1,70 @@
+OutputFormat = OVF2_TEXT
+
+Ms := 384e3
+A := 4.75e-12
+LD := 70e-9
+
+Msat = Ms
+Aex = A
+Dbulk = 4*pi*A/LD
+EnableDemag = true
+
+N := 128
+L := 6*LD
+SetMesh(N,N,N,L/N,L/N,L/N,1,1,1)
+
+q := 2.0*pi
+
+// NH heliknotons on a regular polygon in the yz plane
+// NH = 4: tetramer 
+NH     := 4
+side   := 1.0                     // distance between neighbours
+rotang := pi/4.0                  // rotation of the polygon
+Rc     := side/(2.0*sin(pi/NH))   // circumradius
+
+for k:=0;k<N;k++ {
+    for j:=0;j<N;j++ {
+        for i:=0;i<N;i++ {
+            x := -3.0+6.0*(i+0.5)/N
+            y := -3.0+6.0*(j+0.5)/N
+            z := -3.0+6.0*(k+0.5)/N
+
+            // product of the heliknoton rotations acting on (0,0,1)
+            vx := 0.0
+            vy := 0.0
+            vz := 1.0
+            for n:=0;n<NH;n++ {
+                th := rotang + 2.0*pi*(NH-1-n)/NH
+                sx := x
+                sy := y - Rc*cos(th)
+                sz := z - Rc*sin(th)
+                rr := sqrt(sx*sx + sy*sy + sz*sz) + 1e-8
+                G  := 2.0*atan(exp(-2.0*rr)/rr)
+                ux := sx/rr
+                uy := -sy/rr
+                uz := -sz/rr
+                cs := cos(2.0*G)
+                sn := sin(2.0*G)
+                ud := (ux*vx + uy*vy + uz*vz)*(1.0-cs)
+                wx := vx*cs + (uy*vz - uz*vy)*sn + ux*ud
+                wy := vy*cs + (uz*vx - ux*vz)*sn + uy*ud
+                vz  = vz*cs + (ux*vy - uy*vx)*sn + uz*ud
+                vx  = wx
+                vy  = wy
+            }
+
+            //spiralization
+            phi := q*x
+            m.SetCell(i,j,k,vector(vx, vy*cos(phi) - vz*sin(phi), vz*cos(phi) + vy*sin(phi)))
+        }
+    }
+}
+
+saveas(m,"four_heliknotons_tetramer_side1p0_initial.ovf")
+
+B_ext = vector(0,0,0)
+relax()
+saveas(m,"four_heliknotons_tetramer_side1p0_relaxed.ovf")
+
+minimize()
+saveas(m,"four_heliknotons_tetramer_side1p0_minimized.ovf")
