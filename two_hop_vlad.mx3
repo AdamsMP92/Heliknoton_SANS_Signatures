@@ -1,0 +1,85 @@
+OutputFormat = OVF2_TEXT
+
+Ms := 384e3
+A := 4.75e-12
+LD := 70e-9
+
+Msat = Ms
+Aex = A
+Dbulk = 4*pi*A/LD
+EnableDemag = true
+
+N := 128
+L := 6*LD
+SetMesh(N,N,N,L/N,L/N,L/N,1,1,1)
+
+q := 2.0*pi
+
+// heliknoton centre
+x_shift := 0.25
+y_shift := 1.0
+z_shift := 1.0
+
+
+
+for k:=0;k<N;k++ {
+    for j:=0;j<N;j++ {
+        for i:=0;i<N;i++ {
+
+            
+
+            x  := -3.0+6.0*(i+0.5)/N
+            y  := -3.0+6.0*(j+0.5)/N
+            z  := -3.0+6.0*(k+0.5)/N
+
+
+            r0 := sqrt(x*x + y*y + z*z) + 1e-8
+            if(r0 < 0.8){
+                //first hopfion will be not shifted
+                G := 2*atan(exp(-2*r0)/r0)
+
+                mx := -y*sin(2*G)/r0-2*sin(G)*sin(G)*x*z/(r0*r0)
+                my := -x*sin(2*G)/r0+2*sin(G)*sin(G)*y*z/(r0*r0)
+                mz := cos(2*G)+2*sin(G)*sin(G)*z*z/(r0*r0)
+
+                //spiralization
+                phi := q*x
+                m.SetCell(i,j,k,vector(mx,  my*cos(phi) - mz*sin(phi), mz*cos(phi) + my*sin(phi)))
+
+            }else{
+                //second hopfion will be shifted
+                //and rotated accordingly
+                xp := x - x_shift;
+                yp := y - y_shift;
+                zp := z - z_shift;
+
+                rp := sqrt(xp*xp + yp*yp + zp*zp) + 1e-8
+                G := 2.0*atan(exp(-2*rp)/rp)
+
+                mx := -yp*sin(2*G)/rp - 2.0*sin(G)*sin(G)*xp*zp/(rp*rp)
+                yy := -xp*sin(2*G)/rp + 2.0*sin(G)*sin(G)*yp*zp/(rp*rp)
+                zz := cos(2*G)+2*sin(G)*sin(G)*zp*zp/(rp*rp)
+
+                ps := -2.0*pi*x_shift
+                my = yy*cos(ps) - zz*sin(ps)
+                mz = zz*cos(ps) + yy*sin(ps)
+                //spiralization
+
+                phi := q*x
+                m.SetCell(i,j,k,vector(mx,  my*cos(phi) - mz*sin(phi), mz*cos(phi) + my*sin(phi)))
+            }
+
+            
+
+        }
+    }
+}
+
+saveas(m,"two_heliknotons_stacked_xyz_initial.ovf")
+
+B_ext = vector(0,0,0)
+relax()
+saveas(m,"two_heliknotons_stacked_xyz_relaxed.ovf")
+
+minimize()
+saveas(m,"two_heliknotons_stacked_xyz_minimized.ovf")
